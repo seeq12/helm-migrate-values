@@ -14,7 +14,9 @@ import (
 
 func MigrateFromPath(currentConfig map[string]interface{}, vFrom int, vTo *int, migrationsDir string, external External, log Logger) (map[string]interface{}, error) {
 
-	if len(currentConfig) == 0 {
+	// With external data, a migration can build values even from empty user-supplied values, so only skip
+	// when there is neither.
+	if len(currentConfig) == 0 && len(external) == 0 {
 		log.Warning("No existing user-supplied values to migrate")
 		return nil, nil
 	}

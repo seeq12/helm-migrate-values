@@ -58,6 +58,8 @@ database:
 
 The data is a function rather than a key in `.`, so it can't collide with chart values, and the migration's output stays a complete replacement for `.`.
 
+A release with no user-supplied values is migrated only when at least one `--external` source is given, so values a migration builds from external data alone aren't skipped.
+
 ### Step 2: Run the Migration
 To migrate your Helm release to a new chart version, use the following command:
 ```

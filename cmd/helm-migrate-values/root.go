@@ -54,6 +54,9 @@ returns the source as a map; read keys with index:
 Calling external with a name that was not provided fails the migration. A key absent from a provided
 source gives nil.
 
+A release with no user-supplied values is migrated only when at least one external data source is
+given, so values a migration builds from external data alone are not skipped.
+
 The command will return an error if:
 	- the specified release does use the specified chart
 	- no migrations are defined in the chart
@@ -144,7 +147,13 @@ func newRunner(actionConfig *action.Configuration, flags *pflag.FlagSet, setting
 			}
 		}
 
-		if release.Config != nil && len(release.Config) > 0 {
+		// A release with no user-supplied values has nothing to migrate, unless external data is given: a
+		// migration can build values from that alone.
+		if len(release.Config) == 0 && len(external) > 0 {
+			log.Debug("Release has no user-supplied values; migrating from external data only")
+		}
+
+		if len(release.Config) > 0 || len(external) > 0 {
 
 			majorVerRegEx := regexp.MustCompile(`^(\d+)\..*`)
 			matches := majorVerRegEx.FindStringSubmatch(release.Chart.Metadata.Version)

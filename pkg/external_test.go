@@ -86,3 +86,27 @@ func TestMigrate_ExternalNotProvided(t *testing.T) {
 		})
 	}
 }
+
+func TestMigrate_ExternalWithEmptyValues(t *testing.T) {
+	req := require.New(t)
+
+	external, err := LoadExternal([]string{"settings=test-external/settings.json"})
+	req.NoError(err)
+
+	migrated, err := MigrateFromPath(map[string]interface{}{}, 1, nil, "test-migrations/external", external, *NewLogger(false))
+	req.NoError(err)
+	req.Equal(map[string]interface{}{
+		"database": map[string]interface{}{
+			"maxConnections": float64(300),
+		},
+		"login": map[string]interface{}{
+			"banner": "Scheduled maintenance tonight",
+		},
+	}, migrated)
+}
+
+func TestMigrate_EmptyValuesWithoutExternal(t *testing.T) {
+	migrated, err := MigrateFromPath(map[string]interface{}{}, 1, nil, "test-migrations/external", nil, *NewLogger(false))
+	require.NoError(t, err)
+	assert.Nil(t, migrated)
+}
