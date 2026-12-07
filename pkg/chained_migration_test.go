@@ -163,7 +163,7 @@ func TestMigrator_ChainedMigrations(t *testing.T) {
 			is := assert.New(t)
 			req := require.New(t)
 
-			migrated, err := MigrateFromPath(helmStoredValues(t, tc.storedValues), tc.currentVersion, nil, tc.migrationsDir, *NewLogger(false))
+			migrated, err := MigrateFromPath(helmStoredValues(t, tc.storedValues), tc.currentVersion, nil, tc.migrationsDir, nil, *NewLogger(false))
 			req.NoError(err)
 
 			is.Equal(tc.expected, migrated)
@@ -175,7 +175,7 @@ func TestMigrator_DoesNotModifyCurrentConfig(t *testing.T) {
 	storedValues := `{"server": {"cache": {"size": "2g"}}}`
 	currentConfig := helmStoredValues(t, storedValues)
 
-	_, err := MigrateFromPath(currentConfig, 4, nil, "test-migrations/nested-maps", *NewLogger(false))
+	_, err := MigrateFromPath(currentConfig, 4, nil, "test-migrations/nested-maps", nil, *NewLogger(false))
 	require.NoError(t, err)
 
 	assert.Equal(t, helmStoredValues(t, storedValues), currentConfig)

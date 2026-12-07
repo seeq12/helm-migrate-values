@@ -66,7 +66,7 @@ func TestMarshalValues_Numbers(t *testing.T) {
 // Every migration's output is written with toYaml and read back before the next one runs, so a number that was
 // written as 1e+06 between steps used to reach the final output in exponent notation too.
 func TestMarshalValues_NumbersAfterChainedMigrations(t *testing.T) {
-	migrated, err := MigrateFromPath(helmStoredValues(t, `{"replicas": 1000000}`), 1, nil, "test-migrations/number-types", *NewLogger(false))
+	migrated, err := MigrateFromPath(helmStoredValues(t, `{"replicas": 1000000}`), 1, nil, "test-migrations/number-types", nil, *NewLogger(false))
 	require.NoError(t, err)
 
 	out, err := MarshalValues(migrated)

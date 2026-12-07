@@ -76,7 +76,7 @@ func TestMigrator_MigrateAcrossVersions(t *testing.T) {
 
 			ms := loadMigrationsToVersions(tc.includeMigrationsToVersions)
 
-			migrated, err := Migrate(currentConfig, tc.currentVersion, tc.versionTo, ms, *NewLogger(false))
+			migrated, err := Migrate(currentConfig, tc.currentVersion, tc.versionTo, ms, nil, *NewLogger(false))
 			req.NoError(err)
 
 			is.EqualValues(tc.expected, migrated)
