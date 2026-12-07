@@ -12,9 +12,11 @@ import (
 	"text/template"
 )
 
-func MigrateFromPath(currentConfig map[string]interface{}, vFrom int, vTo *int, migrationsDir string, log Logger) (map[string]interface{}, error) {
+func MigrateFromPath(currentConfig map[string]interface{}, vFrom int, vTo *int, migrationsDir string, external External, log Logger) (map[string]interface{}, error) {
 
-	if len(currentConfig) == 0 {
+	// With external data, a migration can build values even from empty user-supplied values, so only skip
+	// when there is neither.
+	if len(currentConfig) == 0 && len(external) == 0 {
 		log.Warning("No existing user-supplied values to migrate")
 		return nil, nil
 	}
@@ -45,10 +47,12 @@ func MigrateFromPath(currentConfig map[string]interface{}, vFrom int, vTo *int, 
 		return nil, fmt.Errorf("error creating migration provider: %w", err)
 	}
 
-	return Migrate(currentConfig, vFrom, vTo, mp, log)
+	return Migrate(currentConfig, vFrom, vTo, mp, external, log)
 }
 
-func Migrate(currentConfig map[string]interface{}, vFrom int, vTo *int, mp MigrationProvider, log Logger) (map[string]interface{}, error) {
+// Migrate applies each migration past vFrom, up to and including vTo when it is set. external supplies the
+// named data sources migrations can read with the external template function; it may be nil.
+func Migrate(currentConfig map[string]interface{}, vFrom int, vTo *int, mp MigrationProvider, external External, log Logger) (map[string]interface{}, error) {
 
 	log.Debug("migrating user-supplied values")
 	versions := slices.Sorted(mp.GetVersions())
@@ -76,7 +80,7 @@ func Migrate(currentConfig map[string]interface{}, vFrom int, vTo *int, mp Migra
 			}
 
 			log.Debug("applying migration template for version: %d", version)
-			migratedConfig, err = apply(migratedConfig, mTemplate)
+			migratedConfig, err = apply(migratedConfig, mTemplate, external)
 			if err != nil {
 				return nil, fmt.Errorf("error applying migration: %w", err)
 			}
@@ -86,8 +90,8 @@ func Migrate(currentConfig map[string]interface{}, vFrom int, vTo *int, mp Migra
 	return migratedConfig, nil
 }
 
-func apply(valuesData map[string]interface{}, mTemplate string) (map[string]interface{}, error) {
-	parsedTemplate, err := template.New("migration").Funcs(extraFuncs()).Parse(mTemplate)
+func apply(valuesData map[string]interface{}, mTemplate string, external External) (map[string]interface{}, error) {
+	parsedTemplate, err := template.New("migration").Funcs(extraFuncs(external)).Parse(mTemplate)
 	if err != nil {
 		return nil, fmt.Errorf("error parsing migration template: %w", err)
 	}
@@ -124,13 +128,14 @@ func MarshalValues(values map[string]interface{}) ([]byte, error) {
 }
 
 // Modified from https://github.com/helm/helm/blob/2feac15cc3252c97c997be2ced1ab8afe314b429/pkg/engine/funcs.go#L43
-func extraFuncs() template.FuncMap {
+func extraFuncs(external External) template.FuncMap {
 	f := sprig.TxtFuncMap()
 	delete(f, "env")
 	delete(f, "expandenv")
 
 	f["quoteEach"] = quoteEach
 	f["toYaml"] = toYaml
+	f["external"] = external.lookup
 
 	return f
 }

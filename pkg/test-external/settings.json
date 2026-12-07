@@ -1,0 +1,4 @@
+{
+  "database/max-connections": 300,
+  "login/banner": "Scheduled maintenance tonight"
+}

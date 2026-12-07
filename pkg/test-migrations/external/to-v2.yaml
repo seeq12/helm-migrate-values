@@ -1,0 +1,16 @@
+{{- $settings := external "settings" }}
+{{- with .size }}
+size: {{ . }}
+{{- end }}
+{{- with index $settings "database/max-connections" }}
+database:
+  maxConnections: {{ . }}
+{{- end }}
+{{- with index $settings "login/banner" }}
+login:
+  banner: {{ . | quote }}
+{{- end }}
+{{- with index $settings "features/foo/enabled" }}
+foo:
+  enabled: {{ . }}
+{{- end }}

@@ -37,6 +37,29 @@ Each migration file should conform to the following naming format:
 #### Migration File Structure
 Migration files are written in YAML and use Go templating, similar to Helm templates. They leverage Sprig v3's [TxtFuncMap](https://github.com/Masterminds/sprig/blob/fc7fc0d6a0377bca7049c4a99e80b85f222d8caf/functions.go#L49) functions for transforming and mapping values between old and new schemas. See this [example](pkg/test-charts/v2/value-migrations/to-v2.yaml) of a migration definition from the integration test.
 
+#### External Data Sources
+A migration can read data that doesn't come from the release's values. Pass a YAML or JSON file under a name with `--external NAME=FILE` (repeat the flag for more than one source). The file's top level must be a map; the plugin doesn't interpret it beyond parsing.
+
+Migrations read a source with the `external` function, which returns it as a map. Load it into a variable once, since `with` rebinds `.`, and read keys with `index`, which also works for keys that contain `/`:
+
+```yaml
+{{- $settings := external "settings" }}
+{{- with .size }}
+size: {{ . }}
+{{- end }}
+{{- with index $settings "database/max-connections" }}
+database:
+  maxConnections: {{ . }}
+{{- end }}
+```
+
+- Calling `external` with a name that wasn't passed is an error, and fails the migration.
+- A key absent from a source gives nil, so a `with` block leaves the value unset and the chart default applies.
+
+The data is a function rather than a key in `.`, so it can't collide with chart values, and the migration's output stays a complete replacement for `.`.
+
+A release with no user-supplied values is migrated only when at least one `--external` source is given, so values a migration builds from external data alone aren't skipped.
+
 ### Step 2: Run the Migration
 To migrate your Helm release to a new chart version, use the following command:
 ```
@@ -45,6 +68,8 @@ helm migrate-values [RELEASE] [CHART] [flags]
 
 - **RELEASE**: The name of the Helm release you're migrating.
 - **CHART**: The chart you're migrating to, which can be a local chart (specified by file path) or a remote chart (using the `oci://` or `https://` prefixes).
+
+The command exits non-zero when the migration fails, including when a migration reads an external data source that wasn't passed.
 
 ## Example
 ```

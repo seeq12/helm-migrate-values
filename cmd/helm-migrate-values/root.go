@@ -41,9 +41,26 @@ Arguments:
 	The fully qualified name of the chart to use. This should match the chart used by the specified Helm release.
 	The command will apply the migrations to the current values of the release and output the result as text.
 
+Migrations can also read named external data sources, loaded from YAML or JSON files with
+--external NAME=FILE (repeatable). A migration reads one with the external template function, which
+returns the source as a map; read keys with index:
+
+	{{- $settings := external "settings" }}
+	{{- with index $settings "database/max-connections" }}
+	database:
+	  maxConnections: {{ . }}
+	{{- end }}
+
+Calling external with a name that was not provided fails the migration. A key absent from a provided
+source gives nil.
+
+A release with no user-supplied values is migrated only when at least one external data source is
+given, so values a migration builds from external data alone are not skipped.
+
 The command will return an error if:
 	- the specified release does use the specified chart
 	- no migrations are defined in the chart
+	- a migration reads an external data source that was not provided
 `
 
 func NewRootCmd(actionConfig *action.Configuration, settings *cli.EnvSettings, out io.Writer, log pkg.Logger) (*cobra.Command, error) {
@@ -62,13 +79,16 @@ func NewRootCmd(actionConfig *action.Configuration, settings *cli.EnvSettings, o
 	var migrationDir string
 	flags.StringVar(&migrationDir, "migration-dir", "value-migrations", "Specifies the relative path to the directory containing migration definition files. The path should be relative to the Helm chart directory.")
 
-	runner := newRunner(actionConfig, flags, settings, out, &migrationDir, &outputFile, log)
+	var externalSpecs []string
+	flags.StringArrayVar(&externalSpecs, "external", nil, "Load a YAML or JSON file as a named data source that migrations read with the external template function, as NAME=FILE. Repeat for more than one source.")
+
+	runner := newRunner(actionConfig, flags, settings, out, &migrationDir, &outputFile, &externalSpecs, log)
 	cmd.RunE = runner
 
 	return cmd, nil
 }
 
-func newRunner(actionConfig *action.Configuration, flags *pflag.FlagSet, settings *cli.EnvSettings, out io.Writer, migrationDir *string, outputFile *string, log pkg.Logger) func(cmd *cobra.Command, args []string) error {
+func newRunner(actionConfig *action.Configuration, flags *pflag.FlagSet, settings *cli.EnvSettings, out io.Writer, migrationDir *string, outputFile *string, externalSpecs *[]string, log pkg.Logger) func(cmd *cobra.Command, args []string) error {
 	// We use the install action for locating the chart
 	var installAction = action.NewInstall(actionConfig)
 	var listAction = action.NewList(actionConfig)
@@ -82,6 +102,12 @@ func newRunner(actionConfig *action.Configuration, flags *pflag.FlagSet, setting
 		}
 
 		name, chart, err := nameAndChart(args)
+		if err != nil {
+			return err
+		}
+
+		// Load external data before pulling the chart, so a bad flag fails fast.
+		external, err := pkg.LoadExternal(*externalSpecs)
 		if err != nil {
 			return err
 		}
@@ -121,7 +147,13 @@ func newRunner(actionConfig *action.Configuration, flags *pflag.FlagSet, setting
 			}
 		}
 
-		if release.Config != nil && len(release.Config) > 0 {
+		// A release with no user-supplied values has nothing to migrate, unless external data is given: a
+		// migration can build values from that alone.
+		if len(release.Config) == 0 && len(external) > 0 {
+			log.Debug("Release has no user-supplied values; migrating from external data only")
+		}
+
+		if len(release.Config) > 0 || len(external) > 0 {
 
 			majorVerRegEx := regexp.MustCompile(`^(\d+)\..*`)
 			matches := majorVerRegEx.FindStringSubmatch(release.Chart.Metadata.Version)
@@ -133,7 +165,7 @@ func newRunner(actionConfig *action.Configuration, flags *pflag.FlagSet, setting
 
 			// vTo is always nil, because it really only makes sense to migrate to the current chart version.
 			// The migrations library does support migrating to a specific version though.
-			migratedConfig, err := pkg.MigrateFromPath(release.Config, relMajorVer, nil, migrationsPath, log)
+			migratedConfig, err := pkg.MigrateFromPath(release.Config, relMajorVer, nil, migrationsPath, external, log)
 			if err != nil {
 				return err
 			}
