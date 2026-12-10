@@ -1,13 +1,14 @@
 package pkg
 
 import (
-	"helm.sh/helm/v3/pkg/action"
-	"helm.sh/helm/v3/pkg/chartutil"
-	kubefake "helm.sh/helm/v3/pkg/kube/fake"
-	"helm.sh/helm/v3/pkg/registry"
-	"helm.sh/helm/v3/pkg/storage"
-	"helm.sh/helm/v3/pkg/storage/driver"
+	"helm.sh/helm/v4/pkg/action"
+	"helm.sh/helm/v4/pkg/chart/common"
+	kubefake "helm.sh/helm/v4/pkg/kube/fake"
+	"helm.sh/helm/v4/pkg/registry"
+	"helm.sh/helm/v4/pkg/storage"
+	"helm.sh/helm/v4/pkg/storage/driver"
 	"log"
+	"log/slog"
 	"testing"
 )
 
@@ -20,16 +21,12 @@ func actionConfigFixture(t *testing.T) *action.Configuration {
 		t.Fatal(err)
 	}
 
-	return &action.Configuration{
-		Releases:       storage.Init(driver.NewMemory()),
-		KubeClient:     &kubefake.PrintingKubeClient{Out: &LogWriter{}},
-		Capabilities:   chartutil.DefaultCapabilities,
-		RegistryClient: registryClient,
-		Log: func(format string, v ...interface{}) {
-			t.Helper()
-			t.Logf(format, v...)
-		},
-	}
+	config := action.NewConfiguration(action.ConfigurationSetLogger(slog.NewTextHandler(t.Output(), &slog.HandlerOptions{Level: slog.LevelDebug})))
+	config.Releases = storage.Init(driver.NewMemory())
+	config.KubeClient = &kubefake.PrintingKubeClient{Out: &LogWriter{}}
+	config.Capabilities = common.DefaultCapabilities
+	config.RegistryClient = registryClient
+	return config
 }
 
 type LogWriter struct {

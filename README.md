@@ -10,7 +10,9 @@
 A plugin to migrate user-specified Helm values between chart versions when the schema of `values.yaml` changes. Define migration paths with migration files in the chart repository to ensure seamless upgrades.
 ## Requirements
 
-- **Helm** version 3 or newer
+- **Helm** version 3 or newer. From 2.0.0 the plugin is built on the Helm 4 Go SDK; it is a
+  standalone binary that reads release records directly, so Helm 3 and Helm 4 can both run it
+  (Helm 4 lists it as a `legacy` plugin).
 - **Git** if installing using the `helm plugin install` command below
 
 ## Install

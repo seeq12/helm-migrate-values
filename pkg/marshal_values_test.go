@@ -3,7 +3,7 @@ package pkg
 import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"helm.sh/helm/v3/pkg/chartutil"
+	"helm.sh/helm/v4/pkg/chart/common"
 	"testing"
 )
 
@@ -56,7 +56,7 @@ func TestMarshalValues_Numbers(t *testing.T) {
 
 			is.Equal(expected, toYaml(values), "template toYaml")
 
-			readBack, err := chartutil.ReadValues(out)
+			readBack, err := common.ReadValues(out)
 			req.NoError(err)
 			is.Equal(tc.readBack, readBack["value"])
 		})

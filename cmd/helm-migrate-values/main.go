@@ -3,8 +3,8 @@ package main
 import (
 	"fmt"
 	"github.com/seeq12/helm-migrate-values/pkg"
-	"helm.sh/helm/v3/pkg/action"
-	"helm.sh/helm/v3/pkg/cli"
+	"helm.sh/helm/v4/pkg/action"
+	"helm.sh/helm/v4/pkg/cli"
 	"log"
 	"os"
 )
@@ -17,9 +17,12 @@ func init() {
 }
 
 func main() {
-	var actionConfig = new(action.Configuration)
 	logger := *pkg.NewLogger(settings.Debug)
 	logger.Debug("Debug mode enabled")
+
+	// Don't slog.SetDefault here: that would route the standard log package, which pkg.Logger writes debug output
+	// through, into slog and change the plugin's output format.
+	var actionConfig = action.NewConfiguration(action.ConfigurationSetLogger(logger.HelmLogHandler()))
 
 	cmd, err := NewRootCmd(actionConfig, settings, os.Stdout, logger)
 	if err != nil {

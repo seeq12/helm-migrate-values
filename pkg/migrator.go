@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"github.com/Masterminds/sprig/v3"
-	"helm.sh/helm/v3/pkg/chartutil"
+	"helm.sh/helm/v4/pkg/chart/common"
 	"os"
 	"sigs.k8s.io/yaml"
 	"slices"
@@ -98,7 +98,7 @@ func apply(valuesData map[string]interface{}, mTemplate string) (map[string]inte
 		return nil, fmt.Errorf("error executing migration template: %w", err)
 	}
 
-	migratedConfig, err := chartutil.ReadValues(renderedMigrationBuf.Bytes())
+	migratedConfig, err := common.ReadValues(renderedMigrationBuf.Bytes())
 	if err != nil {
 		return nil, fmt.Errorf("error parsing migrated yaml values %w", err)
 	}
@@ -114,7 +114,7 @@ func toValues(values map[string]interface{}) (map[string]interface{}, error) {
 		return nil, err
 	}
 
-	return chartutil.ReadValues(data)
+	return common.ReadValues(data)
 }
 
 // MarshalValues writes values as YAML the way Helm does, so numbers decoded as float64 are written as
