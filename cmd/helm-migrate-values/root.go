@@ -7,8 +7,8 @@ import (
 	"github.com/seeq12/helm-migrate-values/pkg"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
-	"helm.sh/helm/v3/pkg/action"
-	"helm.sh/helm/v3/pkg/cli"
+	"helm.sh/helm/v4/pkg/action"
+	"helm.sh/helm/v4/pkg/cli"
 	"io"
 	"log"
 	"os"
@@ -77,7 +77,7 @@ func newRunner(actionConfig *action.Configuration, flags *pflag.FlagSet, setting
 
 	return func(cmd *cobra.Command, args []string) error {
 		helmDriver := os.Getenv("HELM_DRIVER")
-		if err := actionConfig.Init(settings.RESTClientGetter(), settings.Namespace(), helmDriver, log.Debug); err != nil {
+		if err := actionConfig.Init(settings.RESTClientGetter(), settings.Namespace(), helmDriver); err != nil {
 			return err
 		}
 

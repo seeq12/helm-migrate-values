@@ -2,9 +2,9 @@ package internal
 
 import (
 	"github.com/seeq12/helm-migrate-values/pkg"
-	"helm.sh/helm/v3/pkg/action"
-	"helm.sh/helm/v3/pkg/chartutil"
-	"helm.sh/helm/v3/pkg/cli"
+	"helm.sh/helm/v4/pkg/action"
+	chartutil "helm.sh/helm/v4/pkg/chart/v2/util"
+	"helm.sh/helm/v4/pkg/cli"
 	"os"
 	"strings"
 )
@@ -48,7 +48,7 @@ func LocateChart(chart string, client *action.Install, settings *cli.EnvSettings
 
 func setupRegistryClient(client *action.Install, settings *cli.EnvSettings) error {
 	//set up the registry client with appropriate information
-	registryClient, err := newRegistryClient(client.CertFile, client.KeyFile, client.CaFile, client.InsecureSkipTLSverify, client.PlainHTTP, settings.RegistryConfig, settings.Debug)
+	registryClient, err := newRegistryClient(client.CertFile, client.KeyFile, client.CaFile, client.InsecureSkipTLSVerify, client.PlainHTTP, settings.RegistryConfig, settings.Debug)
 
 	if err == nil {
 		client.SetRegistryClient(registryClient)

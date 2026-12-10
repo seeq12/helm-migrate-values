@@ -3,9 +3,10 @@ package pkg
 import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"helm.sh/helm/v3/pkg/action"
-	"helm.sh/helm/v3/pkg/chart/loader"
-	"helm.sh/helm/v3/pkg/release"
+	"helm.sh/helm/v4/pkg/action"
+	"helm.sh/helm/v4/pkg/chart/v2/loader"
+	rcommon "helm.sh/helm/v4/pkg/release/common"
+	release "helm.sh/helm/v4/pkg/release/v1"
 	"testing"
 )
 
@@ -66,8 +67,10 @@ func migrateCharts(t *testing.T, chartV1Path, chartV2Path string) {
 	install.ReleaseName = "release-1"
 
 	// Install the v1 chart with the custom values
-	rel1, err := install.Run(chV1, customValues)
+	installed, err := install.Run(chV1, customValues)
 	req.NoError(err, "Error installing chart v1")
+	rel1, ok := installed.(*release.Release)
+	req.True(ok, "Install returned %T, not *release.Release", installed)
 
 	// Migrate the release user values (config)
 	migratedValues, err := MigrateFromPath(rel1.Config, 1, nil, "test-charts/v2/value-migrations/", *NewLogger(false))
@@ -81,15 +84,19 @@ func migrateCharts(t *testing.T, chartV1Path, chartV2Path string) {
 	upAction.ResetThenReuseValues = true
 
 	// Apply migrated values to the new chart
-	rel2, err := upAction.Run(rel1.Name, chV2, migratedValues)
+	upgraded, err := upAction.Run(rel1.Name, chV2, migratedValues)
 	req.NoError(err, "Error upgrading chart")
-	req.NotNil(rel2, "Release was not created")
+	req.NotNil(upgraded, "Release was not created")
+	rel2, ok := upgraded.(*release.Release)
+	req.True(ok, "Upgrade returned %T, not *release.Release", upgraded)
 
 	// Now make sure it is actually upgraded
-	updatedRel, err := config.Releases.Get(rel2.Name, 2)
+	stored, err := config.Releases.Get(rel2.Name, 2)
 	req.NoError(err, "Error getting updated release")
-	req.NotNil(updatedRel, "Updated Release is nil")
+	req.NotNil(stored, "Updated Release is nil")
+	updatedRel, ok := stored.(*release.Release)
+	req.True(ok, "Storage returned %T, not *release.Release", stored)
 
-	is.Equal(release.StatusDeployed, updatedRel.Info.Status)
+	is.Equal(rcommon.StatusDeployed, updatedRel.Info.Status)
 	is.Equal(expected, updatedRel.Config)
 }
